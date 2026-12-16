@@ -1,0 +1,314 @@
+<!--
+  Configuration Sysmon du mini-SOC (Axe 1 – M1)
+  Inspirée de SwiftOnSecurity/sysmon-config et olafhartong/sysmon-modular,
+  allégée pour une VM de 2 Go et ciblée sur les techniques MITRE du projet :
+    T1110 (brute force)   -> complété par le journal Sécurité (4625/4624)
+    T1021.002 (PsExec/SMB) -> ProcessCreate, PipeEvent (PSEXESVC), NetworkConnect 445
+    T1548 (élévation)      -> ProcessCreate (IntegrityLevel), RegistryEvent (UAC bypass)
+    T1048 (exfil DNS)      -> DnsQuery (event 22)
+    T1136 / T1053          -> ProcessCreate (net user, schtasks), FileCreate (Tasks)
+  Philosophie : ProcessCreate en mode "tout sauf le bruit connu" ;
+                les autres types en mode "uniquement ce qui est suspect".
+  Installation : sysmon64.exe -accepteula -i sysmonconfig-minisoc.xml
+  Mise à jour   : sysmon64.exe -c sysmonconfig-minisoc.xml
+-->
+<Sysmon schemaversion="4.90">
+  <!-- SHA256 pour VirusTotal / CTI (M3), MD5 pour compatibilité des listes d'IoC, IMPHASH pour la détection de familles -->
+  <HashAlgorithms>MD5,SHA256,IMPHASH</HashAlgorithms>
+  <CheckRevocation/>
+  <EventFiltering>
+
+    <!-- ===== Event 1 : création de processus (exclusion du bruit) ===== -->
+    <RuleGroup name="" groupRelation="or">
+      <ProcessCreate onmatch="exclude">
+        <!-- Agent Wazuh et Sysmon lui-même -->
+        <Image condition="begin with">C:\Program Files (x86)\ossec-agent\</Image>
+        <Image condition="is">C:\Windows\Sysmon64.exe</Image>
+        <!-- Maintenance Windows très bavarde -->
+        <Image condition="is">C:\Windows\System32\SearchIndexer.exe</Image>
+        <Image condition="is">C:\Windows\System32\SearchProtocolHost.exe</Image>
+        <Image condition="is">C:\Windows\System32\SearchFilterHost.exe</Image>
+        <Image condition="is">C:\Windows\System32\backgroundTaskHost.exe</Image>
+        <Image condition="is">C:\Windows\System32\RuntimeBroker.exe</Image>
+        <Image condition="is">C:\Windows\System32\wermgr.exe</Image>
+        <Image condition="is">C:\Windows\System32\WUDFHost.exe</Image>
+        <Image condition="is">C:\Windows\System32\taskhostw.exe</Image>
+        <Image condition="is">C:\Windows\System32\audiodg.exe</Image>
+        <Image condition="is">C:\Windows\System32\conhost.exe</Image>
+        <Image condition="begin with">C:\ProgramData\Microsoft\Windows Defender\Platform\</Image>
+        <Image condition="begin with">C:\Program Files\Windows Defender\</Image>
+        <Image condition="end with">\MpCmdRun.exe</Image>
+        <Image condition="begin with">C:\Windows\SoftwareDistribution\</Image>
+        <Image condition="is">C:\Windows\System32\CompatTelRunner.exe</Image>
+        <Image condition="is">C:\Windows\System32\sppsvc.exe</Image>
+        <Image condition="is">C:\Windows\System32\MusNotification.exe</Image>
+        <Image condition="is">C:\Windows\System32\MusNotificationUx.exe</Image>
+        <Image condition="is">C:\Windows\System32\UsoClient.exe</Image>
+        <Image condition="begin with">C:\Program Files\VMware\VMware Tools\</Image>
+        <Image condition="begin with">C:\Program Files\Oracle\VirtualBox Guest Additions\</Image>
+        <!-- Mises à jour de navigateurs -->
+        <Image condition="end with">\MicrosoftEdgeUpdate.exe</Image>
+        <Image condition="end with">\GoogleUpdate.exe</Image>
+        <!-- svchost lancé par services.exe avec -k : comportement normal -->
+        <Rule groupRelation="and">
+          <ParentImage condition="is">C:\Windows\System32\services.exe</ParentImage>
+          <Image condition="is">C:\Windows\System32\svchost.exe</Image>
+          <CommandLine condition="contains">-k </CommandLine>
+        </Rule>
+      </ProcessCreate>
+    </RuleGroup>
+
+    <!-- ===== Event 2 : modification d'horodatage de fichier (timestomping, T1070.006) ===== -->
+    <RuleGroup name="" groupRelation="or">
+      <FileCreateTime onmatch="include">
+        <TargetFilename condition="begin with">C:\Users\</TargetFilename>
+        <TargetFilename condition="begin with">C:\Windows\Temp\</TargetFilename>
+      </FileCreateTime>
+    </RuleGroup>
+    <RuleGroup name="" groupRelation="or">
+      <FileCreateTime onmatch="exclude">
+        <Image condition="end with">\setup.exe</Image>
+        <Image condition="end with">\msiexec.exe</Image>
+        <Image condition="begin with">C:\Program Files\</Image>
+        <Image condition="begin with">C:\Program Files (x86)\</Image>
+      </FileCreateTime>
+    </RuleGroup>
+
+    <!-- ===== Event 3 : connexions réseau (uniquement le suspect) ===== -->
+    <RuleGroup name="" groupRelation="or">
+      <NetworkConnect onmatch="include">
+        <!-- Binaires « living off the land » qui ne devraient pas sortir -->
+        <Image condition="end with">\powershell.exe</Image>
+        <Image condition="end with">\pwsh.exe</Image>
+        <Image condition="end with">\cmd.exe</Image>
+        <Image condition="end with">\rundll32.exe</Image>
+        <Image condition="end with">\regsvr32.exe</Image>
+        <Image condition="end with">\mshta.exe</Image>
+        <Image condition="end with">\certutil.exe</Image>
+        <Image condition="end with">\bitsadmin.exe</Image>
+        <Image condition="end with">\wscript.exe</Image>
+        <Image condition="end with">\cscript.exe</Image>
+        <Image condition="end with">\msbuild.exe</Image>
+        <Image condition="end with">\psexec.exe</Image>
+        <Image condition="end with">\psexec64.exe</Image>
+        <Image condition="end with">\nc.exe</Image>
+        <Image condition="end with">\ncat.exe</Image>
+        <!-- Programmes lancés depuis des dossiers inscriptibles par l'utilisateur -->
+        <Image condition="begin with">C:\Users\</Image>
+        <Image condition="begin with">C:\ProgramData\</Image>
+        <Image condition="begin with">C:\Windows\Temp\</Image>
+        <!-- Ports d'administration / mouvement latéral / C2 classiques -->
+        <DestinationPort condition="is">22</DestinationPort>
+        <DestinationPort condition="is">23</DestinationPort>
+        <DestinationPort condition="is">135</DestinationPort>
+        <DestinationPort condition="is">445</DestinationPort>
+        <DestinationPort condition="is">3389</DestinationPort>
+        <DestinationPort condition="is">4444</DestinationPort>
+        <DestinationPort condition="is">5985</DestinationPort>
+        <DestinationPort condition="is">5986</DestinationPort>
+        <DestinationPort condition="is">8080</DestinationPort>
+      </NetworkConnect>
+    </RuleGroup>
+    <RuleGroup name="" groupRelation="or">
+      <NetworkConnect onmatch="exclude">
+        <!-- Trafic de l'agent Wazuh vers le manager -->
+        <Image condition="begin with">C:\Program Files (x86)\ossec-agent\</Image>
+        <Image condition="end with">\OneDrive.exe</Image>
+        <Image condition="end with">\Teams.exe</Image>
+      </NetworkConnect>
+    </RuleGroup>
+
+    <!-- ===== Event 5 : fin de processus (désactivé, peu utile ici) ===== -->
+    <RuleGroup name="" groupRelation="or">
+      <ProcessTerminate onmatch="include"/>
+    </RuleGroup>
+
+    <!-- ===== Event 6 : chargement de pilote (rootkits) – tout sauf signés Microsoft ===== -->
+    <RuleGroup name="" groupRelation="or">
+      <DriverLoad onmatch="exclude">
+        <Signature condition="contains">Microsoft</Signature>
+        <Signature condition="contains">Windows</Signature>
+        <Signature condition="contains">VMware</Signature>
+        <Signature condition="contains">Oracle</Signature>
+      </DriverLoad>
+    </RuleGroup>
+
+    <!-- ===== Event 7 : chargement d'image (désactivé : trop volumineux pour la VM) ===== -->
+    <RuleGroup name="" groupRelation="or">
+      <ImageLoad onmatch="include"/>
+    </RuleGroup>
+
+    <!-- ===== Event 8 : CreateRemoteThread (injection de code, T1055) ===== -->
+    <RuleGroup name="" groupRelation="or">
+      <CreateRemoteThread onmatch="exclude">
+        <SourceImage condition="is">C:\Windows\System32\csrss.exe</SourceImage>
+        <SourceImage condition="is">C:\Windows\System32\wininit.exe</SourceImage>
+        <SourceImage condition="is">C:\Windows\System32\winlogon.exe</SourceImage>
+        <SourceImage condition="is">C:\Windows\System32\dwm.exe</SourceImage>
+        <SourceImage condition="begin with">C:\Program Files\VMware\</SourceImage>
+      </CreateRemoteThread>
+    </RuleGroup>
+
+    <!-- ===== Event 10 : accès à LSASS (vol d'identifiants, T1003.001) ===== -->
+    <RuleGroup name="" groupRelation="or">
+      <ProcessAccess onmatch="include">
+        <Rule groupRelation="and">
+          <TargetImage condition="is">C:\Windows\system32\lsass.exe</TargetImage>
+          <GrantedAccess condition="is any">0x1010;0x1038;0x1410;0x1438;0x143a;0x1fffff;0x40</GrantedAccess>
+        </Rule>
+      </ProcessAccess>
+    </RuleGroup>
+    <RuleGroup name="" groupRelation="or">
+      <ProcessAccess onmatch="exclude">
+        <SourceImage condition="begin with">C:\ProgramData\Microsoft\Windows Defender\</SourceImage>
+        <SourceImage condition="is">C:\Windows\system32\wininit.exe</SourceImage>
+        <SourceImage condition="is">C:\Windows\system32\csrss.exe</SourceImage>
+        <SourceImage condition="begin with">C:\Program Files (x86)\ossec-agent\</SourceImage>
+      </ProcessAccess>
+    </RuleGroup>
+
+    <!-- ===== Event 11 : création de fichiers (emplacements de persistance / staging) ===== -->
+    <RuleGroup name="" groupRelation="or">
+      <FileCreate onmatch="include">
+        <!-- Démarrage automatique -->
+        <TargetFilename condition="contains">\Start Menu\Programs\Startup\</TargetFilename>
+        <!-- Tâches planifiées (T1053.005) -->
+        <TargetFilename condition="begin with">C:\Windows\System32\Tasks\</TargetFilename>
+        <TargetFilename condition="begin with">C:\Windows\Tasks\</TargetFilename>
+        <!-- Binaires de service PsExec déposés dans ADMIN$ -->
+        <TargetFilename condition="end with">PSEXESVC.exe</TargetFilename>
+        <TargetFilename condition="begin with">C:\Windows\Temp\</TargetFilename>
+        <!-- Exécutables / scripts déposés dans les dossiers utilisateur -->
+        <TargetFilename condition="end with">.exe</TargetFilename>
+        <TargetFilename condition="end with">.dll</TargetFilename>
+        <TargetFilename condition="end with">.ps1</TargetFilename>
+        <TargetFilename condition="end with">.bat</TargetFilename>
+        <TargetFilename condition="end with">.vbs</TargetFilename>
+        <TargetFilename condition="end with">.hta</TargetFilename>
+        <!-- Rançongiciel : notes de rançon typiques (playbook M4) -->
+        <TargetFilename condition="contains">README</TargetFilename>
+        <TargetFilename condition="contains">DECRYPT</TargetFilename>
+      </FileCreate>
+    </RuleGroup>
+    <RuleGroup name="" groupRelation="or">
+      <FileCreate onmatch="exclude">
+        <Image condition="begin with">C:\Program Files (x86)\ossec-agent\</Image>
+        <Image condition="is">C:\Windows\System32\svchost.exe</Image>
+        <Image condition="begin with">C:\ProgramData\Microsoft\Windows Defender\</Image>
+        <Image condition="end with">\MsMpEng.exe</Image>
+        <Image condition="is">C:\Windows\System32\TiWorker.exe</Image>
+        <Image condition="is">C:\Windows\servicing\TrustedInstaller.exe</Image>
+        <TargetFilename condition="begin with">C:\Windows\SoftwareDistribution\</TargetFilename>
+        <TargetFilename condition="contains">\AppData\Local\Microsoft\Edge\</TargetFilename>
+      </FileCreate>
+    </RuleGroup>
+
+    <!-- ===== Events 12/13/14 : registre (persistance, UAC bypass, désactivation défenses) ===== -->
+    <RuleGroup name="" groupRelation="or">
+      <RegistryEvent onmatch="include">
+        <!-- Clés Run (T1547.001) -->
+        <TargetObject condition="contains">\CurrentVersion\Run</TargetObject>
+        <TargetObject condition="contains">\CurrentVersion\Policies\Explorer\Run</TargetObject>
+        <TargetObject condition="contains">\Winlogon\Shell</TargetObject>
+        <TargetObject condition="contains">\Winlogon\Userinit</TargetObject>
+        <!-- Services (T1543.003) -->
+        <TargetObject condition="begin with">HKLM\System\CurrentControlSet\Services\</TargetObject>
+        <!-- Contournement UAC (T1548.002) : fodhelper / eventvwr / computerdefaults -->
+        <TargetObject condition="contains">\ms-settings\shell\open\command</TargetObject>
+        <TargetObject condition="contains">\mscfile\shell\open\command</TargetObject>
+        <TargetObject condition="contains">\Policies\System\EnableLUA</TargetObject>
+        <TargetObject condition="contains">\Policies\System\ConsentPromptBehaviorAdmin</TargetObject>
+        <!-- Désactivation de Defender (T1562.001) -->
+        <TargetObject condition="contains">\Windows Defender\</TargetObject>
+        <!-- Image File Execution Options (débogueur / persistance) -->
+        <TargetObject condition="contains">\Image File Execution Options\</TargetObject>
+        <!-- Dump d'identifiants : WDigest -->
+        <TargetObject condition="contains">\WDigest\UseLogonCredential</TargetObject>
+        <!-- RDP activé à distance -->
+        <TargetObject condition="contains">\Terminal Server\fDenyTSConnections</TargetObject>
+      </RegistryEvent>
+    </RuleGroup>
+    <RuleGroup name="" groupRelation="or">
+      <RegistryEvent onmatch="exclude">
+        <Image condition="begin with">C:\Program Files (x86)\ossec-agent\</Image>
+        <Image condition="end with">\MsMpEng.exe</Image>
+        <Image condition="is">C:\Windows\System32\svchost.exe</Image>
+        <Image condition="is">C:\Windows\system32\services.exe</Image>
+        <Image condition="is">C:\Windows\System32\TiWorker.exe</Image>
+        <Image condition="is">C:\Windows\servicing\TrustedInstaller.exe</Image>
+      </RegistryEvent>
+    </RuleGroup>
+
+    <!-- ===== Event 15 : flux de données alternatifs (Mark-of-the-Web, téléchargements) ===== -->
+    <RuleGroup name="" groupRelation="or">
+      <FileCreateStreamHash onmatch="include">
+        <TargetFilename condition="contains">\Downloads\</TargetFilename>
+        <TargetFilename condition="contains">\Temp\</TargetFilename>
+      </FileCreateStreamHash>
+    </RuleGroup>
+
+    <!-- ===== Events 17/18 : canaux nommés (PsExec, Cobalt Strike, T1021.002) ===== -->
+    <RuleGroup name="" groupRelation="or">
+      <PipeEvent onmatch="include">
+        <PipeName condition="contains">PSEXESVC</PipeName>
+        <PipeName condition="contains">RemCom</PipeName>
+        <PipeName condition="contains">paexec</PipeName>
+        <PipeName condition="contains">csexec</PipeName>
+        <PipeName condition="begin with">\MSSE-</PipeName>
+        <PipeName condition="begin with">\msagent_</PipeName>
+        <PipeName condition="begin with">\postex_</PipeName>
+        <PipeName condition="begin with">\status_</PipeName>
+      </PipeEvent>
+    </RuleGroup>
+
+    <!-- ===== Events 19/20/21 : WMI persistance (T1546.003) – tout ===== -->
+    <RuleGroup name="" groupRelation="or">
+      <WmiEvent onmatch="exclude"/>
+    </RuleGroup>
+
+    <!-- ===== Event 22 : requêtes DNS (exfiltration DNS T1048, C2) ===== -->
+    <RuleGroup name="" groupRelation="or">
+      <DnsQuery onmatch="exclude">
+        <!-- Bruit Microsoft / mises à jour / télémétrie -->
+        <QueryName condition="end with">.microsoft.com</QueryName>
+        <QueryName condition="end with">.windowsupdate.com</QueryName>
+        <QueryName condition="end with">.windows.com</QueryName>
+        <QueryName condition="end with">.msftncsi.com</QueryName>
+        <QueryName condition="end with">.msedge.net</QueryName>
+        <QueryName condition="end with">.live.com</QueryName>
+        <QueryName condition="end with">.office.com</QueryName>
+        <QueryName condition="end with">.bing.com</QueryName>
+        <QueryName condition="end with">.azureedge.net</QueryName>
+        <QueryName condition="end with">.digicert.com</QueryName>
+        <QueryName condition="is">wpad</QueryName>
+        <QueryName condition="is">localhost</QueryName>
+        <!-- Infrastructure du lab -->
+        <QueryName condition="end with">.tailscale.com</QueryName>
+        <QueryName condition="end with">.ts.net</QueryName>
+        <Image condition="begin with">C:\Program Files (x86)\ossec-agent\</Image>
+      </DnsQuery>
+    </RuleGroup>
+
+    <!-- ===== Events 23/26 : suppression de fichiers (rançongiciel, effacement de traces) ===== -->
+    <RuleGroup name="" groupRelation="or">
+      <FileDeleteDetected onmatch="include">
+        <TargetFilename condition="begin with">C:\Users\</TargetFilename>
+        <TargetFilename condition="end with">.evtx</TargetFilename>
+      </FileDeleteDetected>
+    </RuleGroup>
+    <RuleGroup name="" groupRelation="or">
+      <FileDeleteDetected onmatch="exclude">
+        <TargetFilename condition="contains">\AppData\Local\Temp\</TargetFilename>
+        <TargetFilename condition="contains">\AppData\Local\Microsoft\</TargetFilename>
+        <TargetFilename condition="contains">\INetCache\</TargetFilename>
+        <Image condition="begin with">C:\Program Files (x86)\ossec-agent\</Image>
+      </FileDeleteDetected>
+    </RuleGroup>
+
+    <!-- ===== Event 25 : altération de processus (process hollowing) ===== -->
+    <RuleGroup name="" groupRelation="or">
+      <ProcessTampering onmatch="exclude"/>
+    </RuleGroup>
+
+  </EventFiltering>
+</Sysmon>
