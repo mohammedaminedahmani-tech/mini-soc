@@ -37,6 +37,6 @@ fi
 
 echo
 echo "Vérification locale :"
-ausearch -k identity -ts recent -i 2>/dev/null | grep -c "type=" | xargs echo "  événements identity récents :"
+ausearch --input-logs -k identity -ts recent -i 2>/dev/null | grep -c "type=" | xargs echo "  événements identity récents :"
 echo "Dans le dashboard : agent.name:$(hostname) and (data.audit.key:* or rule.groups:web)"
 echo "Capture : axe1_preuve_$(hostname)_$(date +%Y%m%d).png"

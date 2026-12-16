@@ -42,10 +42,15 @@ QUERY='{"size":0,"query":{"range":{"timestamp":{"gte":"now-24h"}}},
    "aggs":{"sources":{"terms":{"field":"location","size":10}}}}}}'
 for idx in "wazuh-alerts-*" "wazuh-archives-*"; do
   echo "Index $idx :"
-  curl -sk -u "admin:$PW" -H 'Content-Type: application/json' "$INDEXER/$idx/_search" -d "$QUERY" | python3 -c '
+  curl -sk --max-time 15 -u "admin:$PW" -H 'Content-Type: application/json' "$INDEXER/$idx/_search" -d "$QUERY" | python3 -c '
 import json, sys
-r = json.load(sys.stdin)
-if "error" in r: print("   (index absent ou erreur :", r["error"].get("type"), ")"); sys.exit()
+raw = sys.stdin.read()
+try:
+    r = json.loads(raw)
+except ValueError:
+    print("   (indexer injoignable ou mot de passe incorrect :", (raw.strip() or "aucune réponse")[:80], ")"); sys.exit()
+if "error" in r:
+    e = r["error"]; print("   (index absent ou erreur :", e.get("type") if isinstance(e, dict) else e, ")"); sys.exit()
 for b in r["aggregations"]["agents"]["buckets"]:
     print("   %-14s %7d documents" % (b["key"], b["doc_count"]))
     for s in b["sources"]["buckets"]:

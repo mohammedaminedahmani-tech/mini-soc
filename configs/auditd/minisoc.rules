@@ -17,8 +17,9 @@
 ## Types de messages sans valeur pour l'analyse
 -a always,exclude -F msgtype=CWD
 -a always,exclude -F msgtype=EOE
-## Activité de l'agent Wazuh lui-même (il lit des fichiers en permanence)
--a never,exit -F arch=b64 -F dir=/var/ossec -F perm=r
+## L'exclusion de l'agent Wazuh (wazuh-syscheckd lit /etc/shadow en continu) est ajoutée
+## par scripts/linux/02_install_wazuh_agent.sh dans /etc/audit/rules.d/00-minisoc-wazuh.rules,
+## car le binaire n'existe qu'après l'installation de l'agent.
 ## Processus « démon » sans utilisateur connecté (auid non défini) qui lisent /proc
 -a never,exit -F arch=b64 -S openat -F dir=/proc -F auid=4294967295
 

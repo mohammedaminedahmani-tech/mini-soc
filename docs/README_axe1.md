@@ -19,6 +19,15 @@
 Sous Windows, si l'exécution de scripts est bloquée :
 `Set-ExecutionPolicy -Scope Process Bypass` (uniquement pour la fenêtre en cours).
 
+## Problèmes connus (rencontrés pendant les tests)
+
+| Symptôme | Cause | Solution |
+|----------|-------|----------|
+| Agent : `Duplicate agent name: <nom>. Unable to add agent` | L'agent a été réinstallé (ou la VM restaurée depuis un snapshot) et le manager connaît déjà ce nom | Sur le manager : `sudo /var/ossec/bin/manage_agents -l` pour trouver l'ID, puis `sudo /var/ossec/bin/manage_agents -r <ID>`, puis sur l'agent `sudo systemctl restart wazuh-agent` |
+| Manager : `start operation timed out` au premier démarrage | VM lente : le premier démarrage construit les bases internes | `sudo systemctl edit wazuh-manager` → `[Service]` `TimeoutStartSec=600`, puis `sudo systemctl restart wazuh-manager` |
+| Manager : `No space left on device` (vulnerability-scanner) | Le scanner de vulnérabilités télécharge plus de 10 Go de données | Prévoir **au moins 50 Go** de disque pour `soc-wazuh` (M2), ou désactiver `<vulnerability-detection>` si le disque est trop petit |
+| Une connexion Windows réussie (4624) depuis le réseau n'apparaît pas dans les alertes | Dans Wazuh 4.14, la règle officielle **92651** (niveau 0) les rend silencieuses : c'est voulu | Normal. La règle de corrélation « brute force puis succès » (M2) doit utiliser `<if_sid>92651</if_sid>` ou `<if_sid>60106</if_sid>` |
+
 ## Contenu
 
 ```

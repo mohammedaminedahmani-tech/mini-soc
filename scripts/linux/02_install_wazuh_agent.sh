@@ -36,7 +36,30 @@ systemctl enable wazuh-agent
 systemctl restart wazuh-agent
 sleep 10
 
+echo "[4b] Exclusion Auditd de l'agent (wazuh-syscheckd relit /etc/shadow à chaque scan FIM)"
+if command -v augenrules >/dev/null 2>&1 && [[ -x /var/ossec/bin/wazuh-syscheckd ]]; then
+  cat > /etc/audit/rules.d/00-minisoc-wazuh.rules <<'RULES'
+## Généré par 02_install_wazuh_agent.sh : bruit de l'agent Wazuh exclu de l'audit
+-a never,exit -F arch=b64 -F exe=/var/ossec/bin/wazuh-syscheckd
+-a never,exit -F arch=b64 -F exe=/var/ossec/bin/wazuh-modulesd
+RULES
+  augenrules --load >/dev/null 2>&1 || true
+  echo "  règles chargées : $(auditctl -l | wc -l)"
+else
+  echo "  Auditd absent : étape ignorée"
+fi
+
 echo "[5/5] Vérification"
 systemctl is-active wazuh-agent
-grep -E "Connected to the server|agent.conf|ERROR" /var/ossec/logs/ossec.log | tail -n 10
+# L'enrôlement puis la connexion peuvent prendre jusqu'à une minute
+for _ in $(seq 1 18); do
+  grep -q "Connected to the server" /var/ossec/logs/ossec.log && break
+  sleep 5
+done
+if grep -q "Connected to the server" /var/ossec/logs/ossec.log; then
+  echo "  OK : agent connecté au manager $MANAGER"
+else
+  echo "  ATTENTION : pas encore connecté. Voir /var/ossec/logs/ossec.log" >&2
+fi
+grep -E "Connected to the server|ERROR" /var/ossec/logs/ossec.log | tail -n 5 || true
 echo "Capture : axe1_agent_$(hostname)_$(date +%Y%m%d).png"

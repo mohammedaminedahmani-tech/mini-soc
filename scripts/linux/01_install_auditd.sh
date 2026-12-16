@@ -33,8 +33,8 @@ auditctl -s | grep -E 'enabled|backlog|lost'
 echo "Nombre de règles chargées : $(auditctl -l | wc -l)"
 auditctl -l | head -n 15
 echo
-echo "Test : touch /etc/passwd puis ausearch -k identity -ts recent"
+echo "Test : touch /etc/passwd puis ausearch --input-logs -k identity -ts recent"
 touch /etc/passwd
 sleep 1
-ausearch -k identity -ts recent -i | tail -n 5 || true
+ausearch --input-logs -k identity -ts recent -i | tail -n 5 || true
 echo "Capture : axe1_auditd_regles_$(date +%Y%m%d).png"
