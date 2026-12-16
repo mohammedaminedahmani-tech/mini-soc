@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 600" font-family="Segoe UI, Arial, sans-serif">
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#1f4e79"/>
+    </marker>
+    <marker id="arrRed" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#c0392b"/>
+    </marker>
+  </defs>
+  <rect width="1000" height="600" fill="#ffffff"/>
+  <text x="500" y="34" text-anchor="middle" font-size="22" font-weight="bold" fill="#1f2d3d">Architecture du mini-SOC</text>
+
+  <!-- Zone attaquant -->
+  <rect x="30" y="70" width="250" height="170" rx="10" fill="#fdecea" stroke="#c0392b" stroke-dasharray="6 4"/>
+  <text x="155" y="92" text-anchor="middle" font-size="13" fill="#c0392b" font-weight="bold">Zone attaquant (PC M3)</text>
+  <rect x="50" y="105" width="210" height="120" rx="8" fill="#ffffff" stroke="#c0392b"/>
+  <text x="155" y="130" text-anchor="middle" font-size="15" font-weight="bold">kali-att</text>
+  <text x="155" y="152" text-anchor="middle" font-size="12">Kali Linux (sans GUI)</text>
+  <text x="155" y="170" text-anchor="middle" font-size="12">Atomic Red Team, scripts CTI</text>
+  <text x="155" y="188" text-anchor="middle" font-size="12">Auditd + agent Wazuh</text>
+  <text x="155" y="210" text-anchor="middle" font-size="11" fill="#666">1,5 Go RAM</text>
+
+  <!-- Zone cibles -->
+  <rect x="30" y="280" width="250" height="290" rx="10" fill="#eaf2fb" stroke="#1f4e79" stroke-dasharray="6 4"/>
+  <text x="155" y="302" text-anchor="middle" font-size="13" fill="#1f4e79" font-weight="bold">Zone cibles</text>
+  <rect x="50" y="315" width="210" height="115" rx="8" fill="#ffffff" stroke="#1f4e79"/>
+  <text x="155" y="340" text-anchor="middle" font-size="15" font-weight="bold">win-cible (PC M1)</text>
+  <text x="155" y="360" text-anchor="middle" font-size="12">Windows 10/11</text>
+  <text x="155" y="378" text-anchor="middle" font-size="12">Sysmon + audit avancé</text>
+  <text x="155" y="396" text-anchor="middle" font-size="12">PowerShell logging + agent</text>
+  <text x="155" y="418" text-anchor="middle" font-size="11" fill="#666">2 Go RAM</text>
+  <rect x="50" y="445" width="210" height="110" rx="8" fill="#ffffff" stroke="#1f4e79"/>
+  <text x="155" y="470" text-anchor="middle" font-size="15" font-weight="bold">dvwa-web (PC M4)</text>
+  <text x="155" y="490" text-anchor="middle" font-size="12">Ubuntu + Docker (DVWA)</text>
+  <text x="155" y="508" text-anchor="middle" font-size="12">Logs Apache + Auditd + agent</text>
+  <text x="155" y="540" text-anchor="middle" font-size="11" fill="#666">1 Go RAM</text>
+
+  <!-- Zone SOC -->
+  <rect x="560" y="140" width="400" height="330" rx="10" fill="#eafaf1" stroke="#1e8449" stroke-dasharray="6 4"/>
+  <text x="760" y="162" text-anchor="middle" font-size="13" fill="#1e8449" font-weight="bold">Zone SOC – soc-wazuh (PC M2, 4 Go RAM)</text>
+  <rect x="590" y="180" width="340" height="80" rx="8" fill="#ffffff" stroke="#1e8449"/>
+  <text x="760" y="207" text-anchor="middle" font-size="15" font-weight="bold">Wazuh manager</text>
+  <text x="760" y="227" text-anchor="middle" font-size="12">Enrôlement (1515), réception (1514)</text>
+  <text x="760" y="245" text-anchor="middle" font-size="12">Décodeurs → JSON, règles, corrélation, CDB</text>
+  <rect x="590" y="290" width="160" height="70" rx="8" fill="#ffffff" stroke="#1e8449"/>
+  <text x="670" y="318" text-anchor="middle" font-size="14" font-weight="bold">Wazuh indexer</text>
+  <text x="670" y="338" text-anchor="middle" font-size="12">OpenSearch :9200</text>
+  <rect x="770" y="290" width="160" height="70" rx="8" fill="#ffffff" stroke="#1e8449"/>
+  <text x="850" y="318" text-anchor="middle" font-size="14" font-weight="bold">Wazuh dashboard</text>
+  <text x="850" y="338" text-anchor="middle" font-size="12">HTTPS :443</text>
+  <line x1="670" y1="260" x2="670" y2="288" stroke="#1e8449" stroke-width="2" marker-end="url(#arr)"/>
+  <text x="676" y="279" font-size="10" fill="#1e8449">Filebeat</text>
+  <line x1="768" y1="325" x2="752" y2="325" stroke="#1e8449" stroke-width="2" marker-end="url(#arr)"/>
+  <rect x="590" y="385" width="340" height="65" rx="8" fill="#fef9e7" stroke="#b7950b"/>
+  <text x="760" y="410" text-anchor="middle" font-size="13" font-weight="bold">Sorties</text>
+  <text x="760" y="430" text-anchor="middle" font-size="12">Alertes MITRE (M2) · IoC CTI (M3) · Active Response (M4)</text>
+
+  <!-- Flux agents -> manager -->
+  <line x1="260" y1="150" x2="588" y2="205" stroke="#1f4e79" stroke-width="2" marker-end="url(#arr)"/>
+  <line x1="260" y1="372" x2="588" y2="225" stroke="#1f4e79" stroke-width="2" marker-end="url(#arr)"/>
+  <line x1="260" y1="500" x2="588" y2="245" stroke="#1f4e79" stroke-width="2" marker-end="url(#arr)"/>
+  <text x="420" y="165" font-size="12" fill="#1f4e79" font-weight="bold">1514/TCP (AES)</text>
+  <text x="420" y="181" font-size="11" fill="#1f4e79">1515/TCP enrôlement</text>
+
+  <!-- Flux attaques -->
+  <path d="M155,225 C155,250 155,260 155,313" stroke="#c0392b" stroke-width="2" stroke-dasharray="5 4" fill="none" marker-end="url(#arrRed)"/>
+  <path d="M260,120 C340,120 340,480 262,480" stroke="#c0392b" stroke-width="2" stroke-dasharray="5 4" fill="none" marker-end="url(#arrRed)"/>
+  <text x="300" y="300" font-size="11" fill="#c0392b" transform="rotate(90 300 300)">attaques simulées</text>
+
+  <!-- Analyste -->
+  <rect x="790" y="510" width="140" height="50" rx="25" fill="#ffffff" stroke="#555"/>
+  <text x="860" y="540" text-anchor="middle" font-size="13">Analyste SOC</text>
+  <line x1="850" y1="508" x2="850" y2="362" stroke="#555" stroke-width="2" marker-end="url(#arr)"/>
+  <text x="856" y="490" font-size="11" fill="#555">HTTPS 443</text>
+
+  <text x="500" y="590" text-anchor="middle" font-size="11" fill="#666">Réseau commun : pont sur le même Wi-Fi ou overlay Tailscale / ZeroTier</text>
+</svg>

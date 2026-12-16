@@ -1,0 +1,13 @@
+# DVWA pour le mini-SOC (serveur web vulnérable) – NE PAS EXPOSER SUR INTERNET
+# Les logs Apache sont montés sur l'hôte pour être collectés par l'agent Wazuh.
+services:
+  dvwa:
+    image: vulnerables/web-dvwa:latest
+    container_name: dvwa
+    restart: unless-stopped
+    ports:
+      - "80:80"
+    volumes:
+      - /opt/dvwa/logs/apache2:/var/log/apache2
+    environment:
+      - TZ=Africa/Algiers
