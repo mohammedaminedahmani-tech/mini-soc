@@ -11,7 +11,7 @@ OSSEC=/var/ossec
 
 echo "[1/4] Création des groupes"
 for g in windows linux dvwa; do
-  if ! "$OSSEC/bin/agent_groups" -l 2>/dev/null | grep -qw "$g"; then
+  if ! grep -qw "$g" <<< "$("$OSSEC/bin/agent_groups" -l 2>/dev/null)"; then
     "$OSSEC/bin/agent_groups" -a -g "$g" -q
     echo "  groupe $g créé"
   else
