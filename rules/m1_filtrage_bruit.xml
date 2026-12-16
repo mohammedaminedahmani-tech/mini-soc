@@ -1,0 +1,34 @@
+<!--
+  Filtrage du bruit côté manager (Axe 1 – M1)
+  Complète le filtrage à la source (Sysmon, requêtes XPath, Auditd).
+  Plage d'ID réservée à M1 : 100900 – 100949 (M2 utilise ses propres plages, ex. 100100+).
+  Installer dans /var/ossec/etc/rules/ puis : systemctl restart wazuh-manager
+  Tester avec : /var/ossec/bin/wazuh-logtest
+-->
+<group name="minisoc,m1_filtrage_bruit,">
+
+  <!-- 4624 type 5 = démarrage de service : des centaines par jour, aucun intérêt pour T1110/T1078 -->
+  <rule id="100900" level="0">
+    <if_sid>60106</if_sid>
+    <field name="win.eventdata.logonType">^5$</field>
+    <description>M1 bruit : ouverture de session de service (4624 type 5) ignorée</description>
+    <options>no_full_log</options>
+  </rule>
+
+  <!-- 4624 des comptes machine (NOM$) : authentifications internes de Windows -->
+  <rule id="100901" level="0">
+    <if_sid>60106</if_sid>
+    <field name="win.eventdata.targetUserName">\$$</field>
+    <description>M1 bruit : ouverture de session d'un compte machine ignorée</description>
+    <options>no_full_log</options>
+  </rule>
+
+  <!-- 4624 des comptes intégrés SYSTEM / SERVICE LOCAL / SERVICE RÉSEAU / DWM / UMFD -->
+  <rule id="100902" level="0">
+    <if_sid>60106</if_sid>
+    <field name="win.eventdata.targetUserSid">^S-1-5-18$|^S-1-5-19$|^S-1-5-20$|^S-1-5-90-|^S-1-5-96-</field>
+    <description>M1 bruit : ouverture de session d'un compte système ignorée</description>
+    <options>no_full_log</options>
+  </rule>
+
+</group>
