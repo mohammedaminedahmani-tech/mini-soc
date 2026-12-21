@@ -12,6 +12,8 @@
 #Requires -RunAsAdministrator
 param([ValidateSet('minisoc','swift')][string]$Profile = 'minisoc')
 $ErrorActionPreference = 'Stop'
+# PowerShell 5.1 : la barre de progression ralentit énormément Invoke-WebRequest
+$ProgressPreference = 'SilentlyContinue'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
 $repoRoot = Resolve-Path (Join-Path $PSScriptRoot '..\..')

@@ -2,7 +2,7 @@
 
 **Projet :** Mini-SOC (équipe de 4)
 **Membre :** M1, Infrastructure et Log Management
-**Date :** 16/12/2026
+**Date :** 16/12/2026, mis à jour le 21/12/2026 (déploiement Windows réel)
 **Dépôt :** `mini-soc` (dernier commit de l'Axe 1 : `489b8bd`)
 
 Ce document résume tout ce qui a été produit pour l'Axe 1, comment cela a été testé, et ce qu'il faut savoir avant de passer la main à M2 (détection et corrélation). Les captures des tests sont dans `docs/captures/tests/`, et une version PDF avec descriptions accompagne ce fichier (`docs/recap_travail_et_tests_axe1.pdf`).
@@ -76,14 +76,14 @@ Les VM prévues sont la cible Windows 10 (`WIN-CIBLE`), le serveur web vulnérab
 
 ## 2. Comment les tests ont été faits
 
-Les tests ont été faits sur un environnement de test, pas sur le lab final :
+Les premiers tests (16/12) ont été faits sur un environnement de test, pas sur le lab final. Le déploiement réel de Windows est décrit en section 4.
 
 | Machine de test | Rôle | Système |
 |---|---|---|
 | `soc-test` (192.168.27.129) | Joue le rôle du serveur de M2 : **Wazuh manager 4.14.11** seul (sans indexer ni dashboard) | Ubuntu 24.04, VMware |
 | `dvwa-web` (192.168.27.128) | Serveur web cible : Auditd + DVWA + agent Wazuh | Ubuntu 24.04, VMware |
 
-Pour Windows, faute d'espace disque pour une VM Windows, des **événements Windows au format exact de l'agent** (XML EventChannel) ont été envoyés directement au moteur d'analyse du manager. C'est le même chemin que celui d'un vrai agent après réception.
+Pour Windows, faute d'espace disque pour une VM Windows à ce moment-là, des **événements Windows au format exact de l'agent** (XML EventChannel) ont été envoyés directement au moteur d'analyse du manager. C'est le même chemin que celui d'un vrai agent après réception.
 
 Les scripts du dépôt ont été lancés **tels quels**, sans modification à la main pendant le test.
 
@@ -133,12 +133,34 @@ Toutes ces corrections sont dans le commit `489b8bd` (sauf la n°1, commit `4338
 
 ---
 
-## 4. Ce qui n'a pas été testé
+## 4. Déploiement réel de Windows (21/12/2026)
 
-- **Scripts Windows sur une vraie machine Windows** (`01_audit_policy.ps1`, `02_install_sysmon.ps1`, `03_install_wazuh_agent.ps1`, `99_generate_test_events.ps1`). Leur syntaxe et la config Sysmon ont été validées, et Wazuh traite correctement les événements Windows, mais l'installation elle-même n'a pas été lancée sur un Windows.
-- **Section 4 de `verify_logs.sh`** (volume dans l'indexer) : il n'y avait pas d'indexer dans l'environnement de test.
+La VM `win-cible` (Windows 10 Pro 22H2, build 19045) a été installée sur le PC de M1, puis reliée au vrai serveur Wazuh de M2 (`socwazuh`, 100.87.28.106) par Tailscale.
 
-À faire sur le lab final : lancer les scripts Windows 01 à 03 puis `99_generate_test_events.ps1`, et vérifier l'arrivée des événements avec `verify_logs.sh`.
+| # | Test | Résultat | Capture (`docs/captures/windows/`) |
+|---|---|---|---|
+| 1 | `01_audit_policy.ps1` : 13 sous-catégories d'audit, sur un Windows en français | ✅ | `02_audit_policy.png` |
+| 2 | `02_install_sysmon.ps1` : signature Microsoft valide, configuration acceptée, service actif | ✅ après correction | `03_sysmon.png` |
+| 3 | `03_install_wazuh_agent.ps1` : ports 1514/1515 joignables, agent 4.14.11 signé, enrôlé dans le groupe `windows` | ✅ après correction | `04_agent_installe.png` |
+| 4 | Agent `connected`, `agent.conf` du groupe reçu : Security, System, Sysmon, PowerShell, Defender | ✅ | `05_agent_connecte.png` |
+| 5 | `99_generate_test_events.ps1`, agent connecté (marqueur `145957`) | ✅ script terminé, messages envoyés et acquittés par le manager | `06_evenements_test.png` |
+
+Événements comptés dans les journaux Windows lors d'un premier passage du script, avant l'installation de l'agent : 4625 ×5, 4720, 4732, 4726 et 4698 ×1 chacun, 4104, et Sysmon 1, 3, 11, 13 et 22.
+
+Bugs trouvés sur ce vrai Windows et corrigés :
+
+| # | Problème | Correction |
+|---|---|---|
+| 6 | Téléchargements très lents dans PowerShell 5.1 (barre de progression) | `$ProgressPreference = 'SilentlyContinue'` (scripts 02 et 03) |
+| 7 | Sysmon enregistrait ses propres résolutions DNS inverses (`.arpa`), risque de faux positifs pour la règle d'exfiltration DNS | `DnsLookup` désactivé et `.arpa` exclu dans la config Sysmon |
+| 8 | Journal `System` collecté deux fois (config locale + groupe) | Le script 03 retire aussi le bloc `System` par défaut |
+| 9 | Le script 03 se terminait avant la connexion de l'agent | Il attend la connexion et affiche « OK : agent connecté » |
+
+### Ce qui reste à vérifier
+
+- **Dashboard de M2** : retrouver les événements du marqueur `145957` et faire la capture. L'envoi est prouvé côté agent, pas encore l'affichage côté serveur.
+- **Section 4 de `verify_logs.sh`** (volume dans l'indexer) : à lancer sur le serveur de M2.
+- **Script 03 corrigé** : les corrections 8 et 9 ont été testées séparément sur la VM, pas par une réinstallation complète de l'agent.
 
 ---
 
@@ -148,4 +170,4 @@ Toutes ces corrections sont dans le commit `489b8bd` (sauf la n°1, commit `4338
 2. **Disque du serveur Wazuh :** le scanner de vulnérabilités télécharge plus de 10 Go. Prévoir **au moins 50 Go** pour `soc-wazuh`.
 3. **Démarrage lent du manager :** sur une VM lente, le premier démarrage peut dépasser le délai de systemd. Solution : `TimeoutStartSec=600` (voir `docs/README_axe1.md`).
 4. **Agent réinstallé :** le manager refuse un nom déjà connu (`Duplicate agent name`). Il faut supprimer l'ancien agent avec `manage_agents -r <ID>` (détails dans `docs/README_axe1.md`).
-5. **Version de Wazuh :** la version testée est 4.14.11. L'agent Windows installé par défaut est 4.12.0, ce qui est compatible (un agent peut être plus ancien que le manager, pas l'inverse).
+5. **Version de Wazuh :** la version testée est 4.14.11. L'agent installé sur `WIN-CIBLE` est aussi en 4.14.11 (paramètre `-Version` du script 03) (un agent peut être plus ancien que le manager, pas l'inverse).

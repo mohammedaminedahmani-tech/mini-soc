@@ -16,6 +16,8 @@
   <!-- SHA256 pour VirusTotal / CTI (M3), MD5 pour compatibilité des listes d'IoC, IMPHASH pour la détection de familles -->
   <HashAlgorithms>MD5,SHA256,IMPHASH</HashAlgorithms>
   <CheckRevocation/>
+  <!-- Pas de résolution inverse par Sysmon : elle génère des requêtes DNS .arpa (faux positifs T1048) -->
+  <DnsLookup>False</DnsLookup>
   <EventFiltering>
 
     <!-- ===== Event 1 : création de processus (exclusion du bruit) ===== -->
@@ -282,6 +284,11 @@
         <QueryName condition="end with">.digicert.com</QueryName>
         <QueryName condition="is">wpad</QueryName>
         <QueryName condition="is">localhost</QueryName>
+        <!-- Résolutions inverses (PTR) : longues et répétées, sans intérêt pour T1048 -->
+        <QueryName condition="end with">.in-addr.arpa</QueryName>
+        <QueryName condition="end with">.in-addr.arpa.</QueryName>
+        <QueryName condition="end with">.ip6.arpa</QueryName>
+        <QueryName condition="end with">.ip6.arpa.</QueryName>
         <!-- Infrastructure du lab -->
         <QueryName condition="end with">.tailscale.com</QueryName>
         <QueryName condition="end with">.ts.net</QueryName>

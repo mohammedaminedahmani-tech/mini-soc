@@ -17,6 +17,8 @@ param(
   [string]$Group = 'windows'
 )
 $ErrorActionPreference = 'Stop'
+# PowerShell 5.1 : la barre de progression ralentit énormément Invoke-WebRequest
+$ProgressPreference = 'SilentlyContinue'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
 Write-Host "[1/5] Test de connectivité vers $Manager" -ForegroundColor Cyan
@@ -39,20 +41,23 @@ $msiArgs = "/i `"$msi`" /q WAZUH_MANAGER=`"$Manager`" WAZUH_REGISTRATION_SERVER=
 $p = Start-Process msiexec.exe -ArgumentList $msiArgs -Wait -PassThru
 if ($p.ExitCode -ne 0) { throw "msiexec a échoué (code $($p.ExitCode))" }
 
-Write-Host "[4/5] Suppression du bloc Security par défaut (remplacé par la requête filtrée de agent.conf)" -ForegroundColor Cyan
+Write-Host "[4/5] Suppression des blocs Security et System par défaut (remplacés par les requêtes filtrées de agent.conf)" -ForegroundColor Cyan
 $conf = 'C:\Program Files (x86)\ossec-agent\ossec.conf'
 Copy-Item $conf "$conf.bak" -Force
 $xml = Get-Content $conf -Raw
-$pattern = '(?s)\s*<localfile>(?:(?!</localfile>).)*?<location>Security</location>(?:(?!</localfile>).)*</localfile>'
+$pattern = '(?s)\s*<localfile>(?:(?!</localfile>).)*?<location>(?:Security|System)</location>(?:(?!</localfile>).)*</localfile>'
 $new = [regex]::Replace($xml, $pattern, '')
-if ($new -ne $xml) { [IO.File]::WriteAllText($conf, $new); Write-Host "  bloc supprimé (sauvegarde : ossec.conf.bak)" }
-else { Write-Host "  aucun bloc Security par défaut trouvé" }
+if ($new -ne $xml) { [IO.File]::WriteAllText($conf, $new); Write-Host "  blocs supprimés (sauvegarde : ossec.conf.bak)" }
+else { Write-Host "  aucun bloc Security ou System par défaut trouvé" }
 
 Write-Host "[5/5] Démarrage du service" -ForegroundColor Cyan
 Restart-Service WazuhSvc -ErrorAction SilentlyContinue
 if ((Get-Service WazuhSvc).Status -ne 'Running') { Start-Service WazuhSvc }
-Start-Sleep 10
+$log = 'C:\Program Files (x86)\ossec-agent\ossec.log'
+# L'enrôlement puis la connexion peuvent prendre jusqu'à une minute
+for ($i = 0; $i -lt 18 -and -not (Select-String -Path $log -Pattern 'Connected to the server' -Quiet); $i++) { Start-Sleep 5 }
 Get-Service WazuhSvc | Format-Table Name, Status
-Get-Content 'C:\Program Files (x86)\ossec-agent\ossec.log' -Tail 15
-Write-Host "`nChercher dans le log : 'Connected to the server' et 'agent.conf' (config du groupe reçue)."
+if (Select-String -Path $log -Pattern 'Connected to the server' -Quiet) { Write-Host "  OK : agent connecté au manager $Manager" -ForegroundColor Green }
+else { Write-Warning "Pas encore connecté. Voir $log" }
+Get-Content $log | Select-String 'Valid key|Connected to the server|ERROR' | Select-Object -Last 5
 Write-Host "Capture : axe1_agent_windows_$(Get-Date -Format yyyyMMdd).png"

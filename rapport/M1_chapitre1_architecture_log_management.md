@@ -32,14 +32,14 @@ commun.
 | VM | Hôte | OS | RAM | Rôle |
 |----|------|----|-----|------|
 | soc-wazuh | PC M2 | Ubuntu Server | 4 Go | SIEM Wazuh tout-en-un |
-| win-cible | PC M1 | Windows [10/11] | 2 Go | Poste cible |
+| win-cible | PC M1 | Windows 10 Pro 22H2 | 2,5 Go | Poste cible |
 | dvwa-web | PC M4 | Ubuntu Server + Docker | 1 Go | Serveur web vulnérable DVWA |
 | kali-att | PC M3 | Kali Linux sans interface | 1,5 Go | Attaquant et scripts CTI |
 
 Pour le réseau, deux options ont été prévues : un **réseau en pont** sur le même Wi-Fi (le
 plus simple, mais parfois bloqué par l'isolation des clients sur les réseaux publics) et un
 réseau overlay **Tailscale** (WireGuard), qui fonctionne même lorsque les membres sont sur
-des réseaux différents. [Préciser l'option retenue.] Les adresses sont fixées (réservation
+des réseaux différents. C'est **Tailscale** qui a été retenu. Les adresses sont fixées (réservation
 DHCP ou IP statique) car les agents doivent toujours joindre le manager.
 
 *Figure 1.1 – Architecture du mini-SOC* (`docs/architecture.svg`)
@@ -157,8 +157,8 @@ L'ordre de déploiement est important :
    filtrage du bruit ;
 2. **sur Windows**, `scripts/windows/03_install_wazuh_agent.ps1 -Manager <IP>` teste les ports,
    télécharge le MSI officiel, vérifie sa signature, l'installe avec enrôlement automatique
-   dans le groupe `windows`, puis retire de la configuration locale le bloc « Security » par
-   défaut (qui collecte presque tout) au profit de la requête filtrée du groupe ;
+   dans le groupe `windows`, puis retire de la configuration locale les blocs « Security » et
+   « System » par défaut (qui collectent presque tout) au profit des requêtes filtrées du groupe ;
 3. **sur Linux**, `scripts/linux/02_install_wazuh_agent.sh <IP> linux,dvwa` ajoute le dépôt
    APT signé de Wazuh, installe l'agent, l'enrôle et bloque sa version (`apt-mark hold`) pour
    qu'il ne devienne jamais plus récent que le manager.
@@ -265,7 +265,10 @@ La remontée des journaux a été prouvée par une procédure reproductible
 - *Version des agents* : un agent plus récent que le manager est refusé ; la version est
   désormais un paramètre des scripts et bloquée par `apt-mark hold`.
 - *Doublons Windows* : la configuration locale par défaut de l'agent collecte déjà le journal
-  Sécurité ; sans la retirer, chaque événement aurait été reçu deux fois.
+  Sécurité ; sans la retirer, chaque événement aurait été reçu deux fois. Le déploiement réel
+  a montré le même doublon pour le journal Système, retiré lui aussi.
+- *Bruit DNS de Sysmon* : Sysmon enregistrait ses propres résolutions inverses (`.arpa`), ce
+  qui pouvait fausser la détection d'exfiltration DNS ; l'option `DnsLookup` a été désactivée.
 - *Volume Sysmon* : la configuration initiale générait trop d'événements pour la VM de 2 Go ;
   la désactivation de l'ID 7 et l'exclusion des processus de maintenance ont été nécessaires.
 - *Langue de Windows* : les noms des sous-catégories d'audit et des groupes changent selon la
