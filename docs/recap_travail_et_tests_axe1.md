@@ -144,6 +144,22 @@ La VM `win-cible` (Windows 10 Pro 22H2, build 19045) a été installée sur le P
 | 3 | `03_install_wazuh_agent.ps1` : ports 1514/1515 joignables, agent 4.14.11 signé, enrôlé dans le groupe `windows` | ✅ après correction | `04_agent_installe.png` |
 | 4 | Agent `connected`, `agent.conf` du groupe reçu : Security, System, Sysmon, PowerShell, Defender | ✅ | `05_agent_connecte.png` |
 | 5 | `99_generate_test_events.ps1`, agent connecté (marqueur `145957`) | ✅ script terminé, messages envoyés et acquittés par le manager | `06_evenements_test.png` |
+| 6 | Dashboard de M2 : `WIN-CIBLE` active, groupe `windows`, version 4.14.11 | ✅ | `07_dashboard_agents.png` |
+| 7 | Dashboard de M2 : 9 alertes pour les Event ID 4625, 4720, 4732 et 4698 | ✅ | `08_dashboard_alertes.png` |
+
+Détail des 9 alertes reçues par le serveur de M2 :
+
+| Event ID | Règle | Description | Nombre |
+|---|---|---|---|
+| 4625 | 60122 (Wazuh) | Échec de connexion | 4 |
+| 4625 | 100100 (M2) | Brute force depuis ::1 | 1 |
+| 4720 | 100140 (M2) | Création d'un compte Windows | 1 |
+| 4732 | 100120 (M2) | Compte ajouté au groupe Administrateurs | 1 |
+| 4698 | 100141 (M2) | Tâche planifiée créée | 2 |
+
+Quatre règles de corrélation de M2 sont donc validées avec une vraie machine Windows. Une des deux alertes 100141 vient d'une tâche créée par Windows lui-même (compte SYSTEM) : c'est un faux positif à traiter par M2.
+
+La VM a ensuite rejoint le réseau Tailscale de M2 (nouvelle adresse : 100.70.159.31). L'agent s'est reconnecté sans réinstallation.
 
 Événements comptés dans les journaux Windows lors d'un premier passage du script, avant l'installation de l'agent : 4625 ×5, 4720, 4732, 4726 et 4698 ×1 chacun, 4104, et Sysmon 1, 3, 11, 13 et 22.
 
@@ -158,7 +174,8 @@ Bugs trouvés sur ce vrai Windows et corrigés :
 
 ### Ce qui reste à vérifier
 
-- **Dashboard de M2** : retrouver les événements du marqueur `145957` et faire la capture. L'envoi est prouvé côté agent, pas encore l'affichage côté serveur.
+- **Sysmon et PowerShell (4104) dans le dashboard** : ils sont collectés par l'agent, mais leur arrivée côté serveur n'a pas encore été vérifiée.
+- **Agents `dvwa-web` (M4) et Kali (M3)** : pas encore connectés au serveur de M2.
 - **Section 4 de `verify_logs.sh`** (volume dans l'indexer) : à lancer sur le serveur de M2.
 - **Script 03 corrigé** : les corrections 8 et 9 ont été testées séparément sur la VM, pas par une réinstallation complète de l'agent.
 

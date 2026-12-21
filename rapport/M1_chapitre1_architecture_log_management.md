@@ -238,7 +238,7 @@ La remontée des journaux a été prouvée par une procédure reproductible
 
 | Source | Agent | Événement de test retrouvé | Délai d'arrivée |
 |--------|-------|----------------------------|-----------------|
-| Security (4625, 4720, 4732, 4698) | WIN-CIBLE | [oui/non] | [x s] |
+| Security (4625, 4720, 4732, 4698) | WIN-CIBLE | oui (9 alertes, dont 5 des règles de M2) | environ 1 s |
 | Sysmon (1, 3, 13, 22) | WIN-CIBLE | [oui/non] | [x s] |
 | PowerShell 4104 | WIN-CIBLE | [oui/non] | [x s] |
 | Auditd (identity, cron, susp_tool) | dvwa-web, kali-att | [oui/non] | [x s] |
