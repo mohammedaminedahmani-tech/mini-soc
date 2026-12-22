@@ -1,0 +1,2 @@
+﻿# Exécution automatique toutes les heures (Axe 3 - Ismail)
+0 * * * * ABUSEIPDB_API_KEY="VOTRE_CLE_API_ABUSEIPDB" OTX_API_KEY="VOTRE_CLE_API_OTX" /usr/bin/python3 /var/ossec/integrations/cti_ingest_m3.py >> /var/log/cti_ingest.log 2>&1
