@@ -1,0 +1,29 @@
+﻿<group name="minisoc,m3,cti,">
+
+  <rule id="100200" level="12">
+    <list field="srcip" lookup="address_match_key">etc/lists/cti-ips</list>
+    <description>CTI Match : Connexion depuis une IP malveillante connue ($(srcip))</description>
+    <mitre>
+      <id>T1071</id>
+    </mitre>
+  </rule>
+
+  <rule id="100201" level="12">
+    <if_sid>61605</if_sid>
+    <list field="win.eventdata.destinationIp" lookup="address_match_key">etc/lists/cti-ips</list>
+    <description>CTI Match : Connexion sortante vers une IP malveillante connue ($(win.eventdata.destinationIp))</description>
+    <mitre>
+      <id>T1071.001</id>
+    </mitre>
+  </rule>
+
+  <rule id="100202" level="12">
+    <if_sid>61650</if_sid>
+    <list field="win.eventdata.queryName" lookup="match_key">etc/lists/cti-domains</list>
+    <description>CTI Match : Résolution DNS vers un domaine C2/malveillant ($(win.eventdata.queryName))</description>
+    <mitre>
+      <id>T1071.004</id>
+    </mitre>
+  </rule>
+
+</group>
